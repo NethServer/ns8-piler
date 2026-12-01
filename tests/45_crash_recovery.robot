@@ -97,6 +97,16 @@ Piler rebuilds a torn search index
     Journal should contain    ${since}    piler1.meta is damaged
     Index should be complete
 
+Piler rebuilds a search index manticore does not serve
+    # A torn .ram keeps the .meta valid: searchd loads piler1 as NOT SERVING.
+    ${since} =    Now
+    Manticore query    FLUSH RAMCHUNK piler1
+    Damage manticore file    piler1.ram
+    Wait Until Keyword Succeeds    180 seconds    5 seconds    Piler daemons are running
+    Journal should contain    ${since}    manticore did not serve the search index
+    Module command    test ! -e piler1.broken
+    Index should be complete
+
 A torn tag table is kept and left out of the backup
     [Teardown]    Put back tag1
     ${since} =    Now

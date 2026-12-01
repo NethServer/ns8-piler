@@ -35,6 +35,10 @@ does not say.
 - A torn `binlog.meta` makes searchd die on start (`invalid meta file`).
   `manticore-repair` moves the binlog and a damaged `piler1` aside, never
   `tag1`, `note1` or `audit1`.
+- A torn `piler1.ram` leaves `piler1.meta` valid and `piler1` NOT SERVING.
+  piler then rolls back every mail and retries it from `/var/piler/tmp`.
+  `index-check` writes `state/piler1.broken` and restarts manticore-app, so
+  `manticore-repair` moves `piler1` aside.
 - `index-check` must run before piler-smtp takes mail: one new indexed mail
   raises `MAX(id)` of `piler1` and hides the gap. It saves the range in
   `state/reindex.state`, which `reindex-resume` works through in chunks.

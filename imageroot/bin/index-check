@@ -51,9 +51,12 @@ if ! hi=$(mariadb "SELECT COALESCE(MAX(id), 0) FROM metadata WHERE deleted=0"); 
 fi
 if ! lo=$(manticore "SELECT MAX(id) FROM piler1"); then
     manticore "SHOW TABLES" >/dev/null 2>&1 || not_ready
-    # Failing here would stop the mail too: archive without search until a manual fix.
-    echo "Error: manticore runs but does not serve the piler1 search index. Mail is archived, search does not work. Stop piler, move the piler1 files of the manticore-data volume aside and start piler: the index is rebuilt."
-    exit 0
+    # piler rolls back each mail it cannot index: keep piler-smtp down, the MTA queues mail.
+    echo "Error: manticore does not serve the piler1 search index, it is moved aside on the manticore-app restart."
+    touch piler1.broken
+    # No wait: a restart job ordered before this piler-app start must not block it.
+    systemctl --user --no-block restart manticore-app.service
+    exit 1
 fi
 lo=${lo:-0}
 
