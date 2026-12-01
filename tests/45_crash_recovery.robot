@@ -63,6 +63,10 @@ Put back tag1
     Module command    systemctl --user start piler.service
     Wait Until Keyword Succeeds    120 seconds    5 seconds    Piler daemons are running
 
+Start manticore
+    Module command    systemctl --user start manticore-app.service
+    Wait Until Keyword Succeeds    120 seconds    5 seconds    Piler daemons are running
+
 *** Test Cases ***
 The index is complete before the crash
     Index should be complete
@@ -163,6 +167,15 @@ A rebuild follows a range saved while it runs
     Journal should contain    ${since}    The range changed, rebuilding the search index from id 1 to ${max}
     Wait Until Keyword Succeeds    60 seconds    5 seconds
     ...    Module command    test ! -e reindex.state
+
+A backup fails when manticore does not answer
+    [Teardown]    Start manticore
+    # piler.service stays active, as in a manticore crash loop.
+    Module command    systemctl --user stop manticore-app.service
+    ${out}    ${rc} =    Execute Command    runagent -m ${piler_module_id} module-dump-state
+    ...    return_rc=True
+    Should Not Be Equal As Integers    ${rc}    0
+    Module command    module-cleanup-state
 
 Rebuild the whole index after the test
     # The suites after this one expect a complete index.

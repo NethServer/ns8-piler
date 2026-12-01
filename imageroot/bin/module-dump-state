@@ -24,6 +24,11 @@ podman exec mariadb-app mysqldump \
 # are not. This mysqldump is from the manticore image: the mariadb one fails.
 # One table at a time: a damaged table must not fail the whole backup.
 # A dump cut short would break the restore, so only a complete one is kept.
+# A manticore down would give an empty dump and lose tags, notes and audit.
+if ! podman exec manticore-app mysql -h127.0.0.1 -P9306 -e "SHOW TABLES" >/dev/null; then
+    echo "manticore does not answer, tags, notes and audit cannot be backed up." >&2
+    exit 1
+fi
 : >manticore.sql
 for table in tag1 note1 audit1; do
     if ! podman exec manticore-app mysqldump -h127.0.0.1 -P9306 \
