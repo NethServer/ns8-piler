@@ -31,14 +31,15 @@ manticore() {
     podman exec -i restore_manticore mysql -h127.0.0.1 -P9306 "$@"
 }
 
-for ((i = 0; i < 120; i++)); do
+i=0
+while true; do
     manticore -e "SHOW TABLES" >/dev/null 2>&1 && break
+    if ((++i >= 120)); then
+        echo "manticore is not ready, tags, notes and audit are not restored."
+        exit 1
+    fi
     echo "Waiting for manticore: $i ..."
     sleep 1
 done
-if ! manticore -e "SHOW TABLES" >/dev/null; then
-    echo "manticore is not ready, tags, notes and audit are not restored."
-    exit 1
-fi
 
 manticore < manticore.sql
