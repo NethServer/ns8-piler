@@ -63,9 +63,9 @@ Put back tag1
     Module command    systemctl --user start piler.service
     Wait Until Keyword Succeeds    120 seconds    5 seconds    Piler daemons are running
 
-Start manticore
-    Module command    systemctl --user start manticore-app.service
-    Wait Until Keyword Succeeds    120 seconds    5 seconds    Piler daemons are running
+Resume manticore
+    Module command    podman unpause manticore-app
+    Module command    module-cleanup-state
 
 *** Test Cases ***
 The index is complete before the crash
@@ -169,13 +169,14 @@ A rebuild follows a range saved while it runs
     ...    Module command    test ! -e reindex.state
 
 A backup fails when manticore does not answer
-    [Teardown]    Start manticore
-    # piler.service stays active, as in a manticore crash loop.
-    Module command    systemctl --user stop manticore-app.service
-    ${out}    ${rc} =    Execute Command    runagent -m ${piler_module_id} module-dump-state
-    ...    return_rc=True
+    [Teardown]    Resume manticore
+    # Stopping manticore-app would stop piler.service, which skips the dump.
+    Module command    podman pause manticore-app
+    ${out}    ${err}    ${rc} =    Execute Command    runagent -m ${piler_module_id} module-dump-state
+    ...    return_stderr=True    return_rc=True
     Should Not Be Equal As Integers    ${rc}    0
-    Module command    module-cleanup-state
+    Should Contain    ${err}    manticore does not answer
+    Module command    test ! -e manticore.sql
 
 Rebuild the whole index after the test
     # The suites after this one expect a complete index.
