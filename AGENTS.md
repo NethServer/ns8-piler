@@ -16,9 +16,8 @@ does not say.
 ## Testing
 
 - `robot --dryrun tests` checks syntax only. It runs nothing on a node.
-- CI: `test-module.yml` does not start by itself on a branch. Run
-  `gh workflow run test-module.yml --ref <branch>` after `Publish images` is
-  green for that commit.
+- CI: `test-module.yml` starts by itself once `Publish images` succeeds
+  (`workflow_run`). The run is listed under `main`, its title names the branch.
 - Against a real node, pass `--variable NODE_ADDR:<host>`, and
   `piler_module_id`, `MID` (mail module), `import_user` when not the CI defaults.
   `import_env:PILER_IMPORT_DELAY_MS=1` makes a large mailbox import fast.
