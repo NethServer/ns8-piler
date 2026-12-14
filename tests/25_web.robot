@@ -53,6 +53,30 @@ Search finds
     ...    curl -sS -b ${auditor_cookie} --data-urlencode searchtype=simple --data-urlencode "subject=${subject}" --data-urlencode page=0 --data-urlencode sort=1 --data-urlencode order=date ${backend_url}/search-helper.php
     Should Contain    ${out}    ${subject}
 
+Expert search finds
+    [Arguments]    ${query}    ${subject}
+    ${out} =    Execute Command
+    ...    curl -sS -b ${auditor_cookie} --data-urlencode searchtype=expert --data-urlencode "search=${query}" --data-urlencode page=0 --data-urlencode sort=1 --data-urlencode order=date ${backend_url}/search-helper.php
+    Should Contain    ${out}    ${subject}
+
+Auditor posts
+    [Arguments]    ${route}    @{fields}
+    ${data} =    Evaluate    ' '.join('--data-urlencode ' + shlex.quote(f) for f in $fields)    modules=shlex
+    ${rc} =    Execute Command
+    ...    curl -sSf -o /dev/null -b ${auditor_cookie} ${data} '${backend_url}/index.php?route=${route}'
+    ...    return_rc=True    return_stdout=False
+    Should Be Equal As Integers    ${rc}    0
+
+Audit lists
+    [Arguments]    ${ref}    ${action}
+    ${out} =    Execute Command
+    ...    runagent -m ${piler_module_id} podman exec manticore-app mysql -h127.0.0.1 -P9306 -N -B -e "SELECT count(*) FROM audit1 WHERE meta_id=${ref} AND action=${action}"
+    ${count} =    Evaluate    re.search(r'\\d+', $out).group()    modules=re
+    Should Be True    ${count} > 0    no audit entry ${action} for ${ref}
+    ${out} =    Execute Command
+    ...    curl -sS -b ${auditor_cookie} --data-urlencode search=${ref} --data-urlencode page=0 --data-urlencode sort=date --data-urlencode order=0 ${backend_url}/audit-helper.php
+    Should Contain    ${out}    auditor@local
+
 In container
     [Arguments]    ${command}
     ${out}    ${rc} =    Execute Command
@@ -129,6 +153,32 @@ Mail with an attachment is archived
 
 Search finds the archived mail
     Wait Until Keyword Succeeds    60 seconds    2 seconds    Search finds    ${run} attachment
+
+Expert search filters on index attributes
+    # Integer filters break when Manticore tightens its typing: check each one the web UI sends.
+    ${id} =    Piler query    SELECT id FROM metadata WHERE subject = '${run} attachment';
+    Set Suite Variable    ${mail_id}    ${id}
+    Expert search finds    id:${id}    ${run} attachment
+    Expert search finds    ${run} attachment size:>10    ${run} attachment
+    ${out} =    Execute Command
+    ...    runagent -m ${piler_module_id} podman exec manticore-app mysql -h127.0.0.1 -P9306 -N -B -e "SELECT direction FROM piler1 WHERE id=${id}"
+    ${direction} =    Evaluate    ['inbound', 'internal', 'outbound'][int(re.search(r'\\d+', $out).group())]    modules=re
+    Expert search finds    ${run} attachment d:${direction}    ${run} attachment
+
+Tag and note are searchable
+    ${word} =    Evaluate    $run.replace('-', '')
+    Auditor posts    search/tag    tag=t${word}    idlist=${mail_id}
+    Wait Until Keyword Succeeds    30 seconds    2 seconds
+    ...    Expert search finds    tag:t${word}    ${run} attachment
+    Auditor posts    message/note    note=n${word}    id=${mail_id}
+    Wait Until Keyword Succeeds    30 seconds    2 seconds
+    ...    Expert search finds    note:n${word}    ${run} attachment
+
+Viewing a mail is audited
+    ${out} =    Execute Command    curl -sS -b ${auditor_cookie} ${backend_url}/message.php/${mail_id}
+    Should Contain    ${out}    ${run} attachment
+    # 5 is ACTION_VIEW_MESSAGE.
+    Wait Until Keyword Succeeds    30 seconds    2 seconds    Audit lists    ${mail_id}    5
 
 Piler logs reach the journal
     # Only the syslog shim gets them there: a rootless container has no /dev/log.
