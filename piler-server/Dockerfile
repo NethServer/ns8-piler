@@ -67,9 +67,11 @@ ENV DEBIAN_FRONTEND="noninteractive" \
     PILER_STOP_DRAIN_TIMEOUT="300" \
     PILER_STOP_DRAIN_INTERVAL="2"
 
+# The base image tag lags behind Ubuntu security updates, so upgrade its packages.
 # hadolint ignore=DL3008
 RUN if id ubuntu >/dev/null 2>&1; then userdel -r ubuntu; fi && \
     apt-get update && \
+    apt-get upgrade -y && \
     apt-get install -y --no-install-recommends \
        openssl sysstat bsdextrautils catdoc unrtf poppler-utils tnef libtre5 ca-certificates \
        mariadb-client-core python3 python3-mysqldb libzip5 \
